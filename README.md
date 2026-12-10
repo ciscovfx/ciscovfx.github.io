@@ -23,5 +23,5 @@ Go to [ciscovfx.github.io](https://ciscovfx.github.io), pick a tool, drop your f
 
 ## Built with
 
-HTML, CSS, vanilla JS. No frameworks, no dependencies, no server. Made with AI assistance (MiMo).
+HTML, CSS, vanilla JS. No frameworks, no dependencies, no server.
 

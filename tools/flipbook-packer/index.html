@@ -61,6 +61,7 @@
         .lock-btn:not(.locked):hover{border-color:var(--text-dim);color:var(--text-muted)}
 
         .fill-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+        .fill-row .grid-label{min-width:40px}
         .fill-select{font-family:var(--font-mono);font-size:10px;padding:3px 6px;border:1px solid var(--border);border-radius:3px;background:var(--surface-2);color:var(--text);cursor:pointer;outline:none}
         .fill-select:focus{border-color:var(--accent)}
         .fill-custom{display:none;align-items:center;gap:4px}
@@ -249,6 +250,13 @@
                     <input type="text" id="fillHex" class="fill-hex" value="#000000" maxlength="7" spellcheck="false">
                 </div>
             </div>
+            <div class="fill-row">
+                <span class="grid-label">Resize</span>
+                <select class="fill-select" id="resampleSel" title="Filter used when frames are scaled on export">
+                    <option value="lanczos3" selected>Lanczos3 (sharp)</option>
+                    <option value="bilinear">Bilinear (soft)</option>
+                </select>
+            </div>
             <div class="inline-warn" id="sizeWarn"><span class="iw-text"></span><button class="iw-dismiss">OK</button></div>
             <div class="inline-warn" id="atlasWarn"><span class="iw-text"></span><button class="iw-dismiss">OK</button></div>
         </div>
@@ -295,7 +303,7 @@
                 <div class="ep-text">Add images into the flipbook frames</div>
             </div>
             <div class="pixel-info" id="pixelInfo" style="display:none">
-                <span>Frame <span id="piFrame">&mdash;</span></span>
+                <span>Frame <span id="piFrame">-</span></span>
                 <span style="color:var(--text-dim)" id="piPos"></span>
             </div>
         </div>
@@ -304,7 +312,7 @@
     <div class="footer">
         <div class="footer-left">
             <span class="res-label">Output</span>
-            <span class="res-badge" id="atlasResBadge"><span class="res-val">&mdash;</span><span class="res-unit"> px</span> <span class="res-x">&times;</span> <span class="res-val">&mdash;</span><span class="res-unit"> px</span></span>
+            <span class="res-badge" id="atlasResBadge"><span class="res-val">-</span><span class="res-unit"> px</span> <span class="res-x">&times;</span> <span class="res-val">-</span><span class="res-unit"> px</span></span>
         </div>
         <div class="footer-right">
             <span class="file-est" id="fileEst"></span>
@@ -486,7 +494,7 @@ function checkGridOverflow() {
     const total = gCols * gRows;
     if (frames.length > total) {
         el.querySelector('.iw-text').textContent =
-            '\u26A0 ' + total + ' grid slots \u2014 ' + (frames.length - total) + ' frames not shown';
+            '\u26A0 ' + total + ' grid slots, ' + (frames.length - total) + ' frames not shown';
         el.classList.add('visible');
     } else {
         el.classList.remove('visible');
@@ -506,7 +514,7 @@ function checkSizeMismatch() {
     if (allSame) { el.classList.remove('visible'); sizeWarnDismissed = false; return; }
     if (sizeWarnDismissed) return;
     el.querySelector('.iw-text').textContent =
-        '\u26A0 Mixed resolutions \u2014 scaled to ' + fW + '\u00D7' + fH + ' px';
+        '\u26A0 Mixed sizes, scaled to ' + fW + '\u00D7' + fH + ' px';
     el.classList.add('visible');
 }
 
@@ -548,7 +556,7 @@ function loadFiles(files) {
             const sc = Math.min(72/img.naturalWidth, 72/img.naturalHeight);
             const tw = img.naturalWidth * sc, th = img.naturalHeight * sc;
             tx.drawImage(img, (72-tw)/2, (72-th)/2, tw, th);
-            newFrames.push({ img, name: file.name, w: img.naturalWidth, h: img.naturalHeight, thumb: tc.toDataURL(), scale: 100 });
+            newFrames.push({ img, file, name: file.name, w: img.naturalWidth, h: img.naturalHeight, thumb: tc.toDataURL(), scale: 100 });
             loaded++;
             finishLoad();
         };
@@ -684,6 +692,7 @@ function onGripPointerUp(e) {
     cleanupDrag();
 }
 
+const escHTML = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderFrameList() {
     const list = document.getElementById('framesList');
     [...list.querySelectorAll('.frame-item')].forEach(el => el.remove());
@@ -698,7 +707,7 @@ function renderFrameList() {
             '<span class="frame-idx">' + String(i).padStart(2,'0') + '</span>' +
             '<img class="frame-thumb" src="' + f.thumb + '" alt="" draggable="false">' +
             '<div class="frame-info">' +
-                '<div class="frame-name" title="' + f.name + '">' + f.name + '</div>' +
+                '<div class="frame-name" title="' + escHTML(f.name) + '">' + escHTML(f.name) + '</div>' +
                 '<div class="frame-dim">' + f.w + ' \u00D7 ' + f.h + ' px</div>' +
             '</div>' +
             '<div class="scale-group">' +
@@ -780,6 +789,7 @@ function getEmptyFillRGBA() {
 function buildAtlas() {
     const aw = gCols * fW, ah = gRows * fH;
     atlasC.width = aw; atlasC.height = ah;
+    atlasX.imageSmoothingEnabled = true; atlasX.imageSmoothingQuality = 'high';
 
     const fill = getEmptyFillRGBA();
     if (fill[3] > 0) {
@@ -971,7 +981,7 @@ atlasC.addEventListener('mousemove', e => {
     const col = Math.floor(x / fW), row = Math.floor(y / fH);
     const idx = row * gCols + col;
     piEl.style.display = 'flex';
-    document.getElementById('piFrame').textContent = idx < frames.length ? idx + ' \u2014 ' + frames[idx].name : idx + ' (empty)';
+    document.getElementById('piFrame').textContent = idx < frames.length ? idx + ' - ' + frames[idx].name : idx + ' (empty)';
     document.getElementById('piPos').textContent = x + ', ' + y;
 });
 atlasC.addEventListener('mouseleave', () => { piEl.style.display = 'none'; });
@@ -1091,6 +1101,8 @@ document.getElementById('clearAllBtn').addEventListener('click', () => {
     document.getElementById('fH').value = 256;
     emptyFill = 'black';
     document.getElementById('emptyFill').value = 'black';
+    resampleFilter = 'lanczos3';
+    document.getElementById('resampleSel').value = 'lanczos3';
     document.getElementById('fillCustom').classList.remove('visible');
     customFillColor = '#000000';
     document.getElementById('fillColor').value = '#000000';
@@ -1292,11 +1304,150 @@ function updateEstimate(){
     const aw=gCols*fW, ah=gRows*fH;
     const lb={png:'PNG',tga:'TGA',exr:'EXR'};
     if(lastExp&&lastExp.fmt===fmt&&lastExp.w===aw&&lastExp.h===ah)
-        document.getElementById('fileEst').textContent=lb[fmt]+' \u2014 '+fmtB(lastExp.size);
+        document.getElementById('fileEst').textContent=lb[fmt]+' - '+fmtB(lastExp.size);
     else
         document.getElementById('fileEst').textContent=lb[fmt];
 }
 document.getElementById('exportFormat').addEventListener('change', updateEstimate);
+
+/* ---------- Exact export composition ----------
+   A 2D canvas stores pixels premultiplied by alpha, so semi-transparent colours
+   lose precision when read back (e.g. RGB 200 at alpha 8 comes back as 191).
+   For export the atlas is rebuilt here from straight-alpha source pixels,
+   filtered in premultiplied float and un-premultiplied once at the end.
+   The on-screen preview still uses the canvas (it only affects display). */
+let _pxGL = null;
+function _getPxGL() {
+    if (_pxGL !== null) return _pxGL;
+    const c = document.createElement('canvas');
+    _pxGL = c.getContext('webgl2', { premultipliedAlpha: false, alpha: true }) || false;
+    return _pxGL;
+}
+/* Decode a frame to straight (non-premultiplied) RGBA8, cached on the frame. */
+async function getStraightPixels(f) {
+    if (f._px) return f._px;
+    const w = f.img.naturalWidth, h = f.img.naturalHeight;
+    const gl = _getPxGL();
+    let data = null;
+    if (gl && f.file && window.createImageBitmap) {
+        try {
+            const bmp = await createImageBitmap(f.file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+            if (bmp.width === w && bmp.height === h && w <= gl.getParameter(gl.MAX_TEXTURE_SIZE) && h <= gl.getParameter(gl.MAX_TEXTURE_SIZE)) {
+                const tex = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+                gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+                const fb = gl.createFramebuffer();
+                gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+                if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+                    data = new Uint8Array(w * h * 4);
+                    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+                }
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                gl.deleteFramebuffer(fb); gl.deleteTexture(tex);
+            }
+            bmp.close();
+        } catch (_) { data = null; }
+    }
+    if (!data) {
+        /* Fallback: browser canvas (old behaviour, slightly lossy for semi-transparent pixels) */
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(f.img, 0, 0);
+        data = new Uint8Array(x.getImageData(0, 0, w, h).data.buffer);
+    }
+    f._px = { w, h, data };
+    return f._px;
+}
+/* Per-axis filter taps mapping destination pixels [d0, d0+n) to a source axis of length srcLen,
+   where the image occupies the destination span [r0, r0+rLen). Triangle filter, widened when downscaling. */
+let resampleFilter = 'lanczos3';
+document.getElementById('resampleSel').addEventListener('change', e => { resampleFilter = e.target.value; });
+const _sinc = x => x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+const _KERNELS = {
+    bilinear: { r: 1, f: x => 1 - Math.abs(x) },
+    lanczos3: { r: 3, f: x => _sinc(x) * _sinc(x / 3) }
+};
+function _axisTaps(d0, n, r0, rLen, srcLen) {
+    const K = _KERNELS[resampleFilter] || _KERNELS.bilinear;
+    const ratio = srcLen / rLen, scl = Math.max(1, ratio), sup = K.r * scl;
+    const taps = new Array(n);
+    for (let k = 0; k < n; k++) {
+        const c = d0 + k + 0.5;
+        if (c < r0 || c >= r0 + rLen) { taps[k] = null; continue; }
+        const u = (c - r0) * ratio - 0.5;
+        const j0 = Math.ceil(u - sup), j1 = Math.floor(u + sup);
+        const idx = [], wt = []; let sum = 0;
+        for (let j = j0; j <= j1; j++) {
+            if (Math.abs(j - u) >= sup) continue;
+            const wv = K.f((j - u) / scl);
+            if (wv === 0) continue;
+            idx.push(Math.min(srcLen - 1, Math.max(0, j))); wt.push(wv); sum += wv;
+        }
+        for (let q = 0; q < wt.length; q++) wt[q] /= sum;
+        taps[k] = { idx, wt };
+    }
+    return taps;
+}
+async function composeAtlasRGBA(aw, ah) {
+    const out = new Uint8ClampedArray(aw * ah * 4);
+    const fill = getEmptyFillRGBA();
+    if (fill[3] > 0) for (let i = 0; i < out.length; i += 4) { out[i] = fill[0]; out[i+1] = fill[1]; out[i+2] = fill[2]; out[i+3] = 255; }
+    const total = Math.min(frames.length, gCols * gRows);
+    for (let i = 0; i < total; i++) {
+        const fr = frames[i], px = await getStraightPixels(fr), sw = px.w, sh = px.h, sd = px.data;
+        const cx = (i % gCols) * fW, cy = Math.floor(i / gCols) * fH;
+        const s = (fr.scale || 100) / 100;
+        const rw = fW * s, rh = fH * s, rx = cx + (fW - rw) / 2, ry = cy + (fH - rh) / 2;
+        const tx = _axisTaps(cx, fW, rx, rw, sw), ty = _axisTaps(cy, fH, ry, rh, sh);
+        /* Horizontal pass on premultiplied floats: rows of source x destination columns */
+        const tmp = new Float32Array(sh * fW * 4);
+        for (let y = 0; y < sh; y++) {
+            const so = y * sw * 4, to = y * fW * 4;
+            for (let k = 0; k < fW; k++) {
+                const t = tx[k]; if (!t) continue;
+                let r = 0, g = 0, b = 0, a = 0;
+                for (let q = 0; q < t.idx.length; q++) {
+                    const p = so + t.idx[q] * 4, wv = t.wt[q], al = sd[p+3] * wv;
+                    r += sd[p] * al; g += sd[p+1] * al; b += sd[p+2] * al; a += al;
+                }
+                const o = to + k * 4; tmp[o] = r / 255; tmp[o+1] = g / 255; tmp[o+2] = b / 255; tmp[o+3] = a;
+            }
+        }
+        /* Vertical pass, then composite over the cell fill and un-premultiply */
+        for (let k2 = 0; k2 < fH; k2++) {
+            const t = ty[k2]; if (!t) continue;
+            const oRow = ((cy + k2) * aw + cx) * 4;
+            for (let k = 0; k < fW; k++) {
+                if (!tx[k]) continue;
+                let r = 0, g = 0, b = 0, a = 0;
+                for (let q = 0; q < t.idx.length; q++) {
+                    const p = (t.idx[q] * fW + k) * 4, wv = t.wt[q];
+                    r += tmp[p] * wv; g += tmp[p+1] * wv; b += tmp[p+2] * wv; a += tmp[p+3] * wv;
+                }
+                /* Sharper kernels have negative lobes: keep alpha in range and colour <= alpha (premultiplied) */
+                a = Math.min(255, Math.max(0, a));
+                const am = a / 255;
+                r = Math.min(255 * am, Math.max(0, r)); g = Math.min(255 * am, Math.max(0, g)); b = Math.min(255 * am, Math.max(0, b));
+                const o = oRow + k * 4;
+                if (fill[3] > 0) {
+                    const ia = 1 - a / 255;
+                    out[o] = Math.round(r + fill[0] * ia); out[o+1] = Math.round(g + fill[1] * ia); out[o+2] = Math.round(b + fill[2] * ia); out[o+3] = 255;
+                } else if (a > 0) {
+                    const ua = 255 / a;
+                    out[o] = Math.round(r * ua); out[o+1] = Math.round(g * ua); out[o+2] = Math.round(b * ua); out[o+3] = Math.round(a);
+                } else {
+                    out[o] = out[o+1] = out[o+2] = out[o+3] = 0;
+                }
+            }
+        }
+        if ((i & 3) === 3) await new Promise(r => setTimeout(r, 0));
+    }
+    return out;
+}
 
 const yld=()=>new Promise(r=>setTimeout(r,0));
 async function exportFile(){
@@ -1312,7 +1463,9 @@ async function exportFile(){
         let blob;
 
         await setP(2);
-        const rgba=atlasX.getImageData(0,0,aw,ah).data;
+        let rgba;
+        try { rgba = await composeAtlasRGBA(aw, ah); }
+        catch (e) { console.warn('Exact compose failed, using canvas pixels', e); rgba = atlasX.getImageData(0,0,aw,ah).data; }
         await setP(5);
 
         if(fmt==='png'){
@@ -1328,17 +1481,17 @@ async function exportFile(){
         }
 
         const appendGrid=document.getElementById('appendGrid').checked;
-        const name=document.getElementById('outName').value||'T_Flipbook';
+        const name=(document.getElementById('outName').value.trim()||'T_Flipbook').replace(/[^\w\-]/g,'_');
         const suffix=appendGrid?'_'+gRows+'x'+gCols:'';
         const ext={png:'.png',tga:'.tga',exr:'.exr'}[fmt];
         const a=document.createElement('a');
         a.href=URL.createObjectURL(blob);
         a.download=name+suffix+ext;
         a.click();
-        URL.revokeObjectURL(a.href);
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 
         lastExp={fmt,w:aw,h:ah,size:blob.size};
-        estEl.textContent={png:'PNG',tga:'TGA',exr:'EXR'}[fmt]+' \u2014 '+fmtB(blob.size);
+        estEl.textContent={png:'PNG',tga:'TGA',exr:'EXR'}[fmt]+' - '+fmtB(blob.size);
     }catch(err){
         alert('Export failed: '+err.message);updateEstimate();
     }
