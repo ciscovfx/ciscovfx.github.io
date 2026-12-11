@@ -152,6 +152,7 @@
                 <a href="../flipbook-packer/index.html" class="menu-link">Flipbook Packer</a>
                 <a href="../flowmap-painter/index.html" class="menu-link active">Flowmap Painter</a>
                 <a href="../rgba-packer/index.html" class="menu-link">RGBA Packer</a>
+                <a href="../texture-prep/index.html" class="menu-link">Texture Prep</a>
             </div>
         </div>
         <h1>Flowmap <span class="hl">PAINTER</span></h1>
@@ -272,6 +273,7 @@
         <div class="ctrl-row" style="margin-top:6px"><label class="toggle-row"><input type="checkbox" id="showArrows" checked> Flow arrows overlay</label></div>
         <div class="ctrl-row" style="margin-top:6px"><label class="toggle-row"><input type="checkbox" id="blueChannelCheck"> Blue channel</label></div>
         <div class="ctrl-row" style="margin-top:6px"><label class="toggle-row"><input type="checkbox" id="centerGridCheck"> Center grid</label></div>
+        <div class="ctrl-row" style="margin-top:6px"><label class="toggle-row" title="Invert the green channel in the exported file (for engines or shaders that use the opposite Y direction). The canvas does not change"><input type="checkbox" id="flipG"> Flip G on export</label></div>
     </div>
 </div>
 <div class="canvas-panel">
@@ -317,7 +319,6 @@
         <span class="format-label" id="exportLabel">PNG</span>
         <input type="text" id="outName" class="sg-input" style="width:140px;font-size:10px" placeholder="filename" value="T_Flowmap">
         <label class="size-toggle" title="Append resolution to filename"><input type="checkbox" id="appendSize" checked> +size</label>
-        <label class="size-toggle" title="Invert the green channel on export (for engines/shaders that use the opposite Y direction)"><input type="checkbox" id="flipG"> Flip G</label>
         <select class="format-select" id="exportFormat">
             <option value="png">PNG [Lossless]</option>
             <option value="png16">PNG 16-bit [Lossless]</option>
